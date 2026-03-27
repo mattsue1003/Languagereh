@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>樂齡語言練習 - 專業 120 張精選版</title>
+    <title>樂齡語言練習 - 120張全精選版</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
@@ -16,29 +16,58 @@
             -webkit-overflow-scrolling: touch;
         }
 
-        /* 圖片區塊 */
-        .emoji-stage {
+        /* 圖片容器：堆疊式佈局 */
+        .image-container {
             background: #ffffff;
             position: relative;
             display: flex;
             align-items: center;
             justify-content: center;
             width: 100%;
-            height: 25vh; 
-            min-height: 160px;
+            height: 26vh; 
+            min-height: 180px;
+            overflow: hidden;
         }
 
         @media (min-width: 768px) {
-            .emoji-stage { height: 45vh; }
+            .image-container { height: 48vh; }
         }
 
-        .twemoji-img, .custom-img {
-            height: 80%;
-            width: auto;
+        .display-layer {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.4s ease, transform 0.4s ease;
+            padding: 15px;
+        }
+
+        .twemoji-img, .wiki-img, .custom-img {
+            max-height: 90%;
             max-width: 80%;
             object-fit: contain;
-            transition: opacity 0.3s ease;
         }
+
+        .layer-hidden { opacity: 0; pointer-events: none; transform: scale(0.96); }
+        .layer-visible { opacity: 1; pointer-events: auto; transform: scale(1); }
+
+        /* 實體切換按鈕 */
+        .source-toggle {
+            position: absolute;
+            bottom: 12px;
+            right: 12px;
+            z-index: 50;
+            background: rgba(255,255,255,0.9);
+            border: 1.5px solid #e2e8f0;
+            padding: 6px 14px;
+            border-radius: 99px;
+            font-size: 12px;
+            font-weight: 800;
+            color: #2563eb;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+        .source-toggle:disabled { color: #94a3b8; opacity: 0.7; }
 
         /* 垂直注音樣式 */
         .zhuyin-container {
@@ -46,21 +75,21 @@
             flex-direction: column;
             align-items: center;
             position: relative;
-            min-width: 1.1em;
+            min-width: 1.2em;
         }
 
         .zhuyin-main {
             writing-mode: vertical-rl;
             text-orientation: upright;
             line-height: 1.1;
-            font-size: clamp(0.9rem, 3.2vw, 1.5rem);
+            font-size: clamp(0.9rem, 3.5vw, 1.6rem);
             color: #2563eb;
             font-weight: 700;
         }
 
         .tone-side {
             position: absolute;
-            right: -0.35em;
+            right: -0.38em;
             top: 50%;
             transform: translateY(-50%);
             font-size: 0.85em;
@@ -70,27 +99,25 @@
         .tone-top {
             font-size: 0.85em;
             color: #2563eb;
-            margin-bottom: -0.15em;
+            margin-bottom: -0.1em;
             line-height: 1;
         }
 
         .char-group {
             display: inline-flex;
             align-items: center;
-            margin-right: 0.4rem;
+            margin-right: 0.3rem;
             flex-shrink: 0;
         }
 
         .text-word-char { 
-            font-size: clamp(2.8rem, 12vw, 4.5rem); 
+            font-size: clamp(2.5rem, 11vw, 4.5rem); 
             line-height: 1;
         }
 
         .control-panel {
             position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
+            bottom: 0; left: 0; right: 0;
             background: rgba(255, 255, 255, 0.98);
             backdrop-filter: blur(15px);
             padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
@@ -103,19 +130,13 @@
 
         input[type=range] {
             -webkit-appearance: none;
-            width: 100%;
-            height: 6px;
-            background: #e2e8f0;
-            border-radius: 5px;
-            outline: none;
+            width: 100%; height: 6px;
+            background: #e2e8f0; border-radius: 5px; outline: none;
         }
         input[type=range]::-webkit-slider-thumb {
             -webkit-appearance: none;
-            width: 22px;
-            height: 22px;
-            background: #2563eb;
-            border-radius: 50%;
-            cursor: pointer;
+            width: 22px; height: 22px;
+            background: #2563eb; border-radius: 50%; cursor: pointer;
         }
 
         #settings-modal, #add-card-modal { transition: opacity 0.2s ease; }
@@ -132,26 +153,19 @@
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'elderly-speech-unique-120';
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'elderly-speech-120-final';
 
-        window.db = db;
-        window.auth = auth;
-        window.appId = appId;
+        window.db = db; window.auth = auth; window.appId = appId;
 
         const initAuth = async () => {
             if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
                 await signInWithCustomToken(auth, __initial_auth_token);
-            } else {
-                await signInAnonymously(auth);
-            }
+            } else { await signInAnonymously(auth); }
         };
         initAuth();
 
         onAuthStateChanged(auth, (user) => {
-            if (user) {
-                window.currentUser = user;
-                loadCustomCards();
-            }
+            if (user) { loadCustomCards(); }
         });
 
         const loadCustomCards = () => {
@@ -161,64 +175,60 @@
                 snapshot.forEach((doc) => cards.push({ id: doc.id, ...doc.data() }));
                 window.customCards = cards;
                 window.updateLibrary();
-            }, (err) => console.error(err));
+            });
         };
 
         window.saveCardToCloud = async (card) => {
-            if (!auth.currentUser) return;
             const coll = collection(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'customCards');
             await addDoc(coll, card);
         };
     </script>
 
-    <header class="w-full bg-white py-2 px-5 border-b border-slate-100 flex justify-between items-center sticky top-0 z-50 shadow-sm">
+    <!-- Header -->
+    <header class="w-full bg-white py-3 px-5 border-b border-slate-100 flex justify-between items-center sticky top-0 z-50 shadow-sm">
         <div class="flex items-center gap-2">
             <div class="bg-blue-600 w-8 h-8 rounded-lg flex items-center justify-center text-white font-black shadow-md">語</div>
-            <h1 class="text-base font-black text-slate-800 tracking-tighter">語言練習</h1>
+            <h1 class="text-lg font-black text-slate-800 tracking-tighter">語言練習</h1>
         </div>
         <div class="flex items-center gap-2">
             <button onclick="document.getElementById('add-card-modal').classList.remove('hidden')" class="px-3 py-1.5 text-blue-600 font-bold text-xs bg-blue-50 rounded-full border border-blue-100">＋新增</button>
-            <div id="progress-indicator" class="text-[10px] font-bold px-2 py-0.5 bg-slate-100 rounded-full">1 / 120</div>
-            <button onclick="toggleSettings(true)" class="p-1.5 text-slate-400">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                </svg>
+            <div id="progress-indicator" class="text-[10px] font-bold px-2 py-0.5 bg-slate-100 rounded-full text-slate-500">1 / 120</div>
+            <button onclick="toggleSettings(true)" class="p-1 text-slate-400">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
             </button>
         </div>
     </header>
 
     <main class="flex-1 flex flex-col md:flex-row content-buffer overflow-y-auto">
-        <section class="emoji-stage border-b md:border-b-0 md:border-r border-slate-50">
-            <img id="display-emoji" src="" alt="圖示" class="twemoji-img opacity-0">
-            <img id="display-custom" src="" alt="自製圖示" class="custom-img hidden opacity-0">
+        <!-- 核心圖片展示區 -->
+        <section class="image-container border-b md:border-b-0 md:border-r border-slate-50 relative">
+            <button id="view-toggle" onclick="toggleView()" class="source-toggle transition-all active:scale-95" disabled>📷 實體照片</button>
+            <div id="layer-emoji" class="display-layer layer-visible"><img id="img-emoji" src="" alt="插圖" class="twemoji-img"></div>
+            <div id="layer-wiki" class="display-layer layer-hidden"><img id="img-wiki" src="" alt="實體圖" class="wiki-img"></div>
+            <div id="layer-custom" class="display-layer layer-hidden"><img id="img-custom" src="" alt="自製圖" class="custom-img"></div>
         </section>
 
+        <!-- 文字與互動區 -->
         <section class="flex-1 p-5 md:p-12 bg-white flex flex-col justify-center">
             <div class="flex items-center justify-between mb-4">
                 <div id="word-container" class="flex flex-nowrap items-center overflow-x-hidden"></div>
-                <button onclick="speak('word')" class="p-3.5 bg-blue-600 text-white rounded-2xl shadow-lg ml-2 shrink-0 active:bg-blue-700 transition-colors">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7 md:h-10 md:w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
-                    </svg>
+                <button onclick="speak('word')" class="p-3 bg-blue-600 text-white rounded-2xl shadow-lg ml-2 shrink-0 active:bg-blue-700">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7 md:h-10 md:w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" /></svg>
                 </button>
             </div>
-            <div onclick="speak('sentence')" class="cursor-pointer bg-slate-50 border border-slate-100 rounded-3xl p-5 md:p-8 mb-2 hover:bg-blue-50 transition-all active:bg-blue-100 group shadow-sm">
+            <div onclick="speak('sentence')" class="cursor-pointer bg-slate-50 border border-slate-100 rounded-3xl p-5 md:p-8 hover:bg-blue-50 transition-all active:bg-blue-100 group shadow-sm">
                 <div class="flex justify-between items-center">
-                    <p id="display-sentence" class="text-sentence font-medium text-slate-700 leading-relaxed pr-2">---</p>
+                    <p id="display-sentence" class="text-sentence font-medium text-slate-700 leading-relaxed pr-2 text-lg md:text-xl">---</p>
                     <div class="bg-white p-2 rounded-full text-blue-500 shadow-sm shrink-0 border border-blue-50">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                        </svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /></svg>
                     </div>
                 </div>
             </div>
-            <!-- 備註：非懸浮 -->
-            <div class="mt-4 text-center text-[10px] text-slate-300">
-                設計者：愛迪樂 鍾孟修 職能治療師
-            </div>
+            <div class="mt-8 text-center text-[10px] text-slate-300">設計者：愛迪樂 鍾孟修 職能治療師</div>
         </section>
     </main>
 
+    <!-- 控制列 -->
     <div class="control-panel space-y-3">
         <div class="px-2"><input type="range" id="card-slider" min="0" max="119" value="0" oninput="jumpToCard(this.value)"></div>
         <div class="flex items-center gap-2">
@@ -226,10 +236,11 @@
             <div class="flex-[1.5]">
                 <select id="category-filter" onchange="filterCat(this.value)" class="w-full p-3.5 rounded-xl border-2 border-slate-200 font-bold bg-white outline-none appearance-none text-center text-sm shadow-sm">
                     <option value="all">全部主題</option>
-                    <option value="food">🍎 食物水果</option>
-                    <option value="daily">🏠 日常用品</option>
-                    <option value="animal">🐱 動物世界</option>
                     <option value="family">👨‍👩‍👧‍👦 人物稱謂</option>
+                    <option value="food">🍎 食物水果</option>
+                    <option value="daily">🏠 生活用品</option>
+                    <option value="animal">🐱 動物世界</option>
+                    <option value="nature">☀️ 自然交通</option>
                     <option value="custom">📁 我的自製</option>
                 </select>
             </div>
@@ -237,163 +248,178 @@
         </div>
     </div>
 
-    <!-- Modal: 新增圖卡 -->
+    <!-- Modals -->
     <div id="add-card-modal" class="hidden fixed inset-0 bg-black/60 z-[300] flex items-center justify-center p-4">
-        <div class="bg-white w-full max-w-md rounded-[2rem] p-6 shadow-2xl no-select">
-            <div class="flex justify-between items-center mb-4"><h3 class="text-xl font-black text-slate-800">建立圖卡</h3><button onclick="document.getElementById('add-card-modal').classList.add('hidden')" class="text-slate-400 p-2 text-2xl">&times;</button></div>
+        <div class="bg-white w-full max-w-md rounded-[2rem] p-6 shadow-2xl">
+            <div class="flex justify-between items-center mb-4"><h3 class="text-xl font-black">建立圖卡</h3><button onclick="document.getElementById('add-card-modal').classList.add('hidden')" class="text-slate-400 p-2 text-2xl">&times;</button></div>
             <div class="space-y-4">
-                <div class="border-2 border-dashed border-slate-200 rounded-2xl p-4 text-center cursor-pointer hover:bg-slate-50 transition-all" onclick="document.getElementById('file-input').click()">
+                <div class="border-2 border-dashed border-slate-200 rounded-2xl p-4 text-center cursor-pointer hover:bg-slate-50" onclick="document.getElementById('file-input').click()">
                     <input type="file" id="file-input" class="hidden" accept="image/*" onchange="handleFileUpload(event)">
-                    <img id="preview-img" class="hidden max-h-32 mx-auto mb-2 rounded-xl shadow-sm">
-                    <p id="upload-hint" class="text-slate-400 text-sm">📷 點擊上傳照片</p>
+                    <img id="preview-img" class="hidden max-h-32 mx-auto mb-2 rounded-xl shadow-sm"><p id="upload-hint" class="text-slate-400 text-sm">📷 上傳照片 (自動壓縮)</p>
                 </div>
-                <input type="text" id="new-word" placeholder="輸入單字 (如：小明)" class="w-full p-4 border border-slate-100 rounded-xl outline-none shadow-inner">
-                <input type="text" id="new-zhuyin" placeholder="輸入注音 (如：ㄒㄧㄠˇ ㄇㄧㄥˊ)" class="w-full p-4 border border-slate-100 rounded-xl outline-none shadow-inner">
-                <textarea id="new-sentence" placeholder="輸入練習句子 (如：小明乖乖吃飯)" class="w-full p-4 border border-slate-100 rounded-xl outline-none shadow-inner" rows="2"></textarea>
-                <button id="save-btn" onclick="saveNewCard()" class="w-full py-4 bg-blue-600 text-white font-bold rounded-xl shadow-lg active:scale-95 transition-transform">儲存並建立</button>
+                <input type="text" id="new-word" placeholder="輸入單字" class="w-full p-4 border border-slate-100 rounded-xl outline-none"><input type="text" id="new-zhuyin" placeholder="輸入注音" class="w-full p-4 border border-slate-100 rounded-xl outline-none"><textarea id="new-sentence" placeholder="練習句子..." class="w-full p-4 border border-slate-100 rounded-xl outline-none" rows="2"></textarea>
+                <button id="save-btn" onclick="saveNewCard()" class="w-full py-4 bg-blue-600 text-white font-bold rounded-xl shadow-lg">儲存到雲端</button>
             </div>
         </div>
     </div>
 
-    <!-- Modal: 設定 -->
     <div id="settings-modal" class="hidden fixed inset-0 bg-black/50 z-[200] flex items-center justify-center p-6">
         <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl">
             <h3 class="text-xl font-black mb-4">語音設定</h3>
-            <div class="space-y-5">
-                <div>
-                    <div class="flex justify-between text-xs font-bold text-slate-500 mb-2"><span>語速 (推薦 0.7x)</span><span id="rate-val">0.7x</span></div>
-                    <input type="range" id="rate-slider" min="0.5" max="1.5" step="0.1" value="0.7" oninput="updateSettings()">
-                </div>
-                <div>
-                    <div class="flex justify-between text-xs font-bold text-slate-500 mb-2"><span>發音音量</span><span id="volume-val">100%</span></div>
-                    <input type="range" id="vol-slider" min="0" max="1" step="0.1" value="1" oninput="updateSettings()">
-                </div>
+            <div class="space-y-4">
+                <div><div class="flex justify-between text-xs font-bold mb-2"><span>語速</span><span id="rate-val">0.7x</span></div><input type="range" id="rate-slider" min="0.5" max="1.5" step="0.1" value="0.7" oninput="updateSettings()"></div>
+                <div><div class="flex justify-between text-xs font-bold mb-2"><span>音量</span><span id="volume-val">100%</span></div><input type="range" id="vol-slider" min="0" max="1" step="0.1" value="1" oninput="updateSettings()"></div>
             </div>
-            <div class="mt-6 pt-4 border-t border-slate-100 text-center text-[10px] text-slate-400 italic">
-                設計者：愛迪樂 鍾孟修 職能治療師
-            </div>
-            <button onclick="toggleSettings(false)" class="w-full mt-8 py-3.5 bg-blue-600 text-white font-bold rounded-xl active:scale-95">確定</button>
+            <div class="mt-6 pt-4 border-t text-center text-[10px] text-slate-400 italic">設計者：愛迪樂 鍾孟修 職能治療師</div>
+            <button onclick="toggleSettings(false)" class="w-full mt-4 py-3.5 bg-blue-600 text-white font-bold rounded-xl">確定</button>
         </div>
     </div>
 
     <script>
-        // --- 120 組不重複且高品質數據庫 ---
-        const libraryBase = [
-            // 親屬與人物 (30組)
+        // --- 120 組不重複精選數據庫 ---
+        const rawData = [
+            // 親屬稱謂 (15)
             { cat: 'family', word: '爺爺', zhuyin: 'ㄧㄝˊ ㄧㄝ˙', sentence: '爺爺笑得很開心，正在跟我招手。', emoji: '1f474' },
             { cat: 'family', word: '奶奶', zhuyin: 'ㄋㄞˇ ㄋㄞ˙', sentence: '奶奶煮的飯最香，大家都喜歡吃。', emoji: '1f475' },
-            { cat: 'family', word: '爸爸', zhuyin: 'ㄅㄚˋ ㄅㄚ˙', sentence: '爸爸工作很辛苦，回家要好好休息。', emoji: '1f468' },
+            { cat: 'family', word: '爸爸', zhuyin: 'ㄅㄚˋ ㄅㄚ˙', sentence: '爸爸工作辛苦了，回家要好好休息。', emoji: '1f468' },
             { cat: 'family', word: '媽媽', zhuyin: 'ㄇㄚ ㄇㄚ˙', sentence: '媽媽很溫柔，每天都非常關心我。', emoji: '1f469' },
-            { cat: 'family', word: '哥哥', zhuyin: 'ㄍㄜ ㄍㄜ˙', sentence: '哥哥長得高，會帶我一起去公園。', emoji: '1f466' },
-            { cat: 'family', word: '姊姊', zhuyin: 'ㄐㄧㄝˇ ㄐㄧㄝ˙', sentence: '姊姊很愛笑，常講有趣的故事聽。', emoji: '1f467' },
+            { cat: 'family', word: '哥哥', zhuyin: 'ㄍㄜ ㄍㄜ˙', sentence: '哥哥長得很高，帶我一起去公園玩。', emoji: '1f466' },
+            { cat: 'family', word: '姊姊', zhuyin: 'ㄐㄧㄝˇ ㄐㄧㄝ˙', sentence: '姊姊很愛笑，常講有趣的故事給我聽。', emoji: '1f467' },
             { cat: 'family', word: '弟弟', zhuyin: 'ㄉㄧˋ ㄉㄧ˙', sentence: '弟弟很調皮，最喜歡玩小汽車。', emoji: '1f466' },
             { cat: 'family', word: '妹妹', zhuyin: 'ㄇㄟˋ ㄇㄟ˙', sentence: '妹妹很可愛，綁著漂亮的小辮子。', emoji: '1f467' },
+            { cat: 'family', word: '婆婆', zhuyin: 'ㄆㄛˊ ㄆㄛ˙', sentence: '婆婆在院子裡，種了好多漂亮的花。', emoji: '1f475' },
+            { cat: 'family', word: '公公', zhuyin: 'ㄍㄨㄥ ㄍㄨㄥ˙', sentence: '公公喜歡下棋，是家裡的智慧王。', emoji: '1f474' },
             { cat: 'family', word: '醫生', zhuyin: 'ㄧ ㄕㄥ', sentence: '醫生穿著白袍，細心幫我們看病。', emoji: '1f468-200d-2695-fe0f' },
             { cat: 'family', word: '護士', zhuyin: 'ㄏㄨˋ ㄕ˙', sentence: '護士小姐很親切，幫我量量血壓。', emoji: '1f469-200d-2695-fe0f' },
-            { cat: 'family', word: '小孩', zhuyin: 'ㄒㄧㄠˇ ㄏㄞˊ', sentence: '小朋友在草地上，開心地玩球。', emoji: '1f476' },
-            { cat: 'family', word: '警察', zhuyin: 'ㄐㄧㄥˇ ㄔㄚˊ', sentence: '警察先生很辛苦，守護大家安全。', emoji: '1f46e' },
-            { cat: 'family', word: '郵差', zhuyin: 'ㄧㄡˊ ㄔㄞ', sentence: '郵差先生送信來，辛苦送到門口。', emoji: '1f4eb' },
-            { cat: 'family', word: '司機', zhuyin: 'ㄙ ㄐㄧ', sentence: '司機先生開著車，安全載大家出發。', emoji: '1f468-200d-1f692' },
-            { cat: 'family', word: '老師', zhuyin: 'ㄌㄠˇ ㄕ', sentence: '老師在教室裡，教大家讀書認字。', emoji: '1f9d1-200d-1f3eb' },
-            
-            // 食物水果 (30組)
-            { cat: 'food', word: '蘋果', zhuyin: 'ㄆㄧㄥˊ ㄍㄨㄛˇ', sentence: '這顆蘋果紅通通的，吃起來甜甜的。', emoji: '1f34e' },
-            { cat: 'food', word: '香蕉', zhuyin: 'ㄒㄧㄤ ㄐㄧㄠ', sentence: '黃色的香蕉，剝開皮就可以吃。', emoji: '1f34c' },
-            { cat: 'food', word: '西瓜', zhuyin: 'ㄒㄧ ㄍㄨㄚ', sentence: '夏天的西瓜水分多，吃起來最清涼。', emoji: '1f349' },
-            { cat: 'food', word: '草莓', zhuyin: 'ㄘㄠˇ ㄇㄟˊ', sentence: '紅色的草莓，酸酸甜甜真好吃。', emoji: '1f353' },
+            { cat: 'family', word: '小孩', zhuyin: 'ㄒㄧㄠˇ ㄏㄞˊ', sentence: '小朋友在草地上，開心地踢著球。', emoji: '1f476' },
+            { cat: 'family', word: '警察', zhuyin: 'ㄐㄧㄥˇ ㄔㄚˊ', sentence: '警察先生守護安全，大家都很放心。', emoji: '1f46e' },
+            { cat: 'family', word: '老師', zhuyin: 'ㄌㄠˇ ㄕ', sentence: '老師教我們讀書，也教我們做人。', emoji: '1f9d1-200d-1f3eb' },
+
+            // 食物水果 (35)
+            { cat: 'food', word: '蘋果', zhuyin: 'ㄆㄧㄥˊ ㄍㄨㄛˇ', sentence: '蘋果紅通通，每天吃一顆身體好。', emoji: '1f34e' },
+            { cat: 'food', word: '香蕉', zhuyin: 'ㄒㄧㄤ ㄐㄧㄠ', sentence: '香蕉黃通通，剝開皮就能吃囉。', emoji: '1f34c' },
+            { cat: 'food', word: '西瓜', zhuyin: 'ㄒㄧ ㄍㄨㄚ', sentence: '西瓜水分多，夏天吃起來最涼快。', emoji: '1f349' },
+            { cat: 'food', word: '草莓', zhuyin: 'ㄘㄠˇ ㄇㄟˊ', sentence: '草莓酸酸甜甜，味道好極了。', emoji: '1f353' },
             { cat: 'food', word: '葡萄', zhuyin: 'ㄆㄨˊ ㄊㄠˊ', sentence: '紫色的葡萄，一串一串真漂亮。', emoji: '1f347' },
-            { cat: 'food', word: '水餃', zhuyin: 'ㄕㄨㄟˇ ㄐㄧㄠˇ', sentence: '熱呼呼的水餃，沾點醬油很好吃。', emoji: '1f95f' },
-            { cat: 'food', word: '麵條', zhuyin: 'ㄇㄧㄢˋ ㄊㄧㄠˊ', sentence: '長長的麵條，代表著長命百歲。', emoji: '1f35c' },
-            { cat: 'food', word: '雞蛋', zhuyin: 'ㄐㄧ ㄉㄢˋ', sentence: '雞蛋營養好，每天吃一顆更有精神。', emoji: '1f95a' },
-            { cat: 'food', word: '牛奶', zhuyin: 'ㄋㄧㄡˊ ㄋㄞˇ', sentence: '早起喝杯熱牛奶，身體健康又強壯。', emoji: '1f95b' },
+            { cat: 'food', word: '鳳梨', zhuyin: 'ㄈㄥˋ ㄌㄧˊ', sentence: '鳳梨酸甜好滋味，大家都很愛吃。', emoji: '1f34d' },
+            { cat: 'food', word: '橘子', zhuyin: 'ㄐㄩˊ ㄗ˙', sentence: '橘子酸甜解膩，剝開來一起分享。', emoji: '1f34a' },
+            { cat: 'food', word: '檸檬', zhuyin: 'ㄋㄧㄥˊ ㄇㄥˊ', sentence: '檸檬好酸喔，適合用來泡蜂蜜水。', emoji: '1f34b' },
+            { cat: 'food', word: '玉米', zhuyin: 'ㄩˋ ㄇㄧˇ', sentence: '玉米香甜好入口，煮湯最好喝了。', emoji: '1f33d' },
+            { cat: 'food', word: '水蜜桃', zhuyin: 'ㄕㄨㄟˇ ㄇㄧˋ ㄊㄠˊ', sentence: '粉嫩的水蜜桃，聞起來非常香。', emoji: '1f351' },
+            { cat: 'food', word: '雞蛋', zhuyin: 'ㄐㄧ ㄉㄢˋ', sentence: '雞蛋營養好，每天吃一顆體力足。', emoji: '1f95a' },
+            { cat: 'food', word: '牛奶', zhuyin: 'ㄋㄧㄡˊ ㄋㄞˇ', sentence: '喝杯熱牛奶，身體健康又強壯。', emoji: '1f95b' },
             { cat: 'food', word: '麵包', zhuyin: 'ㄇㄧㄢˋ ㄅㄠ', sentence: '剛出爐的麵包，聞起來好香喔。', emoji: '1f35e' },
-            { cat: 'food', word: '漢堡', zhuyin: 'ㄏㄢˋ ㄅㄠˇ', sentence: '大大的漢堡裡面，有蔬菜也有肉。', emoji: '1f354' },
-            { cat: 'food', word: '蛋糕', zhuyin: 'ㄉㄢˋ ㄍㄠ', sentence: '生日的時候，我們大家一起吃蛋糕。', emoji: '1f370' },
-            { cat: 'food', word: '餅乾', zhuyin: 'ㄅㄧㄥˇ ㄍㄢ', sentence: '下午茶時間，我們來吃一點餅乾。', emoji: '1f36a' },
-            { cat: 'food', word: '玉米', zhuyin: 'ㄩˋ ㄇㄧˇ', sentence: '黃色的玉米，煮成排骨湯最甜了。', emoji: '1f33d' },
-            { cat: 'food', word: '鳳梨', zhuyin: 'ㄈㄥˋ ㄌㄧˊ', sentence: '酸酸甜甜的鳳梨，是夏季的好滋味。', emoji: '1f34d' },
+            { cat: 'food', word: '米飯', zhuyin: 'ㄇㄧˇ ㄈㄢˋ', sentence: '香噴噴的白米飯，是我們的主食。', emoji: '1f35a' },
+            { cat: 'food', word: '蛋糕', zhuyin: 'ㄉㄢˋ ㄍㄠ', sentence: '生日慶祝時，大家一起分吃蛋糕。', emoji: '1f370' },
+            { cat: 'food', word: '餅乾', zhuyin: 'ㄅㄧㄥˇ ㄍㄢ', sentence: '下午茶時間，吃幾塊餅乾最開心。', emoji: '1f36a' },
+            { cat: 'food', word: '水餃', zhuyin: 'ㄕㄨㄟˇ ㄐㄧㄠˇ', sentence: '熱騰騰的水餃，沾點醬油很美味。', emoji: '1f95f' },
+            { cat: 'food', word: '漢堡', zhuyin: 'ㄏㄢˋ ㄅㄠˇ', sentence: '大漢堡層層堆疊，吃起來很過癮。', emoji: '1f354' },
+            { cat: 'food', word: '壽司', zhuyin: 'ㄕㄡˋ ㄙ', sentence: '壽司小巧精緻，裡面有鮮美的魚肉。', emoji: '1f363' },
+            { cat: 'food', word: '麵條', zhuyin: 'ㄇㄧㄢˋ ㄊㄧㄠˊ', sentence: '長長的麵條，代表著長命百歲。', emoji: '1f35c' },
+            { cat: 'food', word: '包子', zhuyin: 'ㄅㄠ ㄗ˙', sentence: '白白胖胖的包子，內餡鹹香好吃。', emoji: '1f95f' },
+            { cat: 'food', word: '饅頭', zhuyin: 'ㄇㄢˊ ㄊㄡˊ', sentence: '剛蒸好的饅頭，吃起來很有嚼勁。', emoji: '1f35e' },
+            { cat: 'food', word: '芒果', zhuyin: 'ㄇㄤˊ ㄍㄨㄛˇ', sentence: '夏天的芒果最甜，大口吃真消暑。', emoji: '1f36d' },
+            { cat: 'food', word: '木瓜', zhuyin: 'ㄇㄨˋ ㄍㄨㄚ', sentence: '木瓜對腸胃好，切開來就能吃了。', emoji: '1f348' },
+            { cat: 'food', word: '芭樂', zhuyin: 'ㄅㄚ ㄌㄜˋ', sentence: '芭樂脆脆甜甜，富含維他命C。', emoji: '1f351' },
+            { cat: 'food', word: '櫻桃', zhuyin: 'ㄧㄥ ㄊㄠˊ', sentence: '紅紅的小櫻桃，吃起來非常爽口。', emoji: '1f352' },
+            { cat: 'food', word: '奇異果', zhuyin: 'ㄑㄧˊ ㄧˋ ㄍㄨㄛˇ', sentence: '奇異果很有營養，每天吃一顆。', emoji: '1f95d' },
+            { cat: 'food', word: '荔枝', zhuyin: 'ㄌㄧˋ ㄓ', sentence: '荔枝多汁香甜，但不能一次吃太多。', emoji: '1f352' },
+            { cat: 'food', word: '榴槤', zhuyin: 'ㄌㄧㄡˊ ㄌㄧㄢˊ', sentence: '榴槤味道很濃郁，有人非常喜歡吃。', emoji: '1f34b' },
+            { cat: 'food', word: '柿子', zhuyin: 'ㄕˋ ㄗ˙', sentence: '柿子紅了，代表秋天已經到來。', emoji: '1f34e' },
+            { cat: 'food', word: '地瓜', zhuyin: 'ㄉㄧˋ ㄍㄨㄚ', sentence: '熱呼呼的烤地瓜，吃起來很飽足。', emoji: '1f360' },
+            { cat: 'food', word: '巧克力', zhuyin: 'ㄑㄧㄠˇ ㄎㄜˋ ㄌㄧˋ', sentence: '甜甜的巧克力，吃了心情會變好。', emoji: '1f36b' },
+            { cat: 'food', word: '甜甜圈', zhuyin: 'ㄊㄧㄢˊ ㄊㄧㄢˊ ㄑㄩㄢ', sentence: '圓圓的甜甜圈，上面撒了糖粉。', emoji: '1f369' },
+            { cat: 'food', word: '三明治', zhuyin: 'ㄙㄢ ㄇㄧㄥˊ ㄓˋ', sentence: '三明治夾了蔬菜，營養又方便。', emoji: '1f96a' },
+            { cat: 'food', word: '花生', zhuyin: 'ㄏㄨㄚ ㄕㄥ', sentence: '脆脆的花生米，是配茶的好點心。', emoji: '1f95c' },
 
-            // 日常用品 (30組)
-            { cat: 'daily', word: '電扇', zhuyin: 'ㄉㄧㄢˋ ㄕㄢˋ', sentence: '打開電風扇，夏天的熱氣都不見了。', emoji: '1f300' },
-            { cat: 'daily', word: '膠帶', zhuyin: 'ㄐㄧㄠ ㄉㄞˋ', sentence: '用膠帶把紙貼好，做事真方便。', emoji: '1f97b' },
-            { cat: 'daily', word: '毛巾', zhuyin: 'ㄇㄠˊ ㄐㄧㄣ', sentence: '洗完臉後，用柔軟的毛巾把水擦乾。', emoji: '1f9f4' },
-            { cat: 'daily', word: '枕頭', zhuyin: 'ㄓㄣˇ ㄊㄡˊ', sentence: '枕頭軟綿綿的，躺著睡覺真舒服。', emoji: '1f6cc' },
+            // 日常用品 (35)
+            { cat: 'daily', word: '電扇', zhuyin: 'ㄉㄧㄢˋ ㄕㄢˋ', sentence: '打開電風扇，吹走夏天的熱氣。', emoji: '1f300' },
+            { cat: 'daily', word: '膠帶', zhuyin: 'ㄐㄧㄠ ㄉㄞˋ', sentence: '用膠帶封好紙盒，做事真方便。', emoji: '1f97b' },
+            { cat: 'daily', word: '毛巾', zhuyin: 'ㄇㄠˊ ㄐㄧㄣ', sentence: '洗完臉後，用毛巾把水擦乾淨。', emoji: '1f9f4' },
+            { cat: 'daily', word: '枕頭', zhuyin: 'ㄓㄣˇ ㄊㄡˊ', sentence: '枕頭軟綿綿，躺著睡覺真舒服。', emoji: '1f6cc' },
             { cat: 'daily', word: '剪指甲', zhuyin: 'ㄐㄧㄢˇ ㄓˇ ㄐㄧㄚˇ', sentence: '指甲長了要修剪，保持雙手乾淨。', emoji: '1f485' },
-            { cat: 'daily', word: '眼鏡', zhuyin: 'ㄧㄢˇ ㄐㄧㄥˋ', sentence: '戴上眼鏡看報紙，上面的字變清楚了。', emoji: '1f453' },
-            { cat: 'daily', word: '手機', zhuyin: 'ㄕㄡˇ ㄐㄧ', sentence: '用手機打電話給家人，聽聽聲音。', emoji: '1f4f1' },
+            { cat: 'daily', word: '眼鏡', zhuyin: 'ㄧㄢˇ ㄐㄧㄥˋ', sentence: '戴上眼鏡看報紙，字變得很清楚。', emoji: '1f453' },
+            { cat: 'daily', word: '電視', zhuyin: 'ㄉㄧㄢˋ ㄕˋ', sentence: '我們坐在沙發上，全家一起看電視。', emoji: '1f4fa' },
+            { cat: 'daily', word: '牙刷', zhuyin: 'ㄧㄚˊ ㄕㄨㄚ', sentence: '每天早晚刷刷牙，保護牙齒健康。', emoji: '1faa5' },
+            { cat: 'daily', word: '梳子', zhuyin: 'ㄕㄨ ㄗ˙', sentence: '拿起梳子把頭髮梳順，更有精神。', emoji: '1faae' },
+            { cat: 'daily', word: '相機', zhuyin: 'ㄒㄧㄤˋ ㄐㄧ', sentence: '拿著相機，拍下美麗的合照。', emoji: '1f4f7' },
             { cat: 'daily', word: '雨傘', zhuyin: 'ㄩˇ ㄙㄢˇ', sentence: '外面下大雨了，出門記得帶把傘。', emoji: '2602' },
-            { cat: 'daily', word: '牙刷', zhuyin: 'ㄧㄚˊ ㄕㄨㄚ', sentence: '每天早晚刷刷牙，保護牙齒不生病。', emoji: '1faa5' },
-            { cat: 'daily', word: '梳子', zhuyin: 'ㄕㄨ ㄗ˙', sentence: '拿起梳子把頭髮梳順，整個人都有精神。', emoji: '1faae' },
-            { cat: 'daily', word: '電視', zhuyin: 'ㄉㄧㄢˋ ㄕˋ', sentence: '我們坐在沙發上，全家人一起看電視。', emoji: '1f4fa' },
-            { cat: 'daily', word: '書本', zhuyin: 'ㄕㄨ ㄅㄣˇ', sentence: '這本書很有趣，我們一起來看故事。', emoji: '1f4d6' },
-            { cat: 'daily', word: '相機', zhuyin: 'ㄒㄧㄤˋ ㄐㄧ', sentence: '拿著相機，拍下美麗的合照留念。', emoji: '1f4f7' },
-            { cat: 'daily', word: '手錶', zhuyin: 'ㄕㄡˇ ㄅㄧㄠˇ', sentence: '手錶戴在手上，方便隨時看時間。', emoji: '231a' },
+            { cat: 'daily', word: '時鐘', zhuyin: 'ㄕˊ ㄓㄨㄥ', sentence: '牆上的大時鐘，告訴我們現在幾點。', emoji: '23f0' },
             { cat: 'daily', word: '鑰匙', zhuyin: 'ㄧㄠˋ ㄕ˙', sentence: '回家拿鑰匙開門，好好放鬆休息。', emoji: '1f511' },
+            { cat: 'daily', word: '錢包', zhuyin: 'ㄑㄧㄢˊ ㄅㄠ', sentence: '去市場買菜，記得要帶上錢包。', emoji: '1f45b' },
+            { cat: 'daily', word: '手機', zhuyin: 'ㄕㄡˇ ㄐㄧ', sentence: '用手機打電話給家人，聽聽聲音。', emoji: '1f4f1' },
+            { cat: 'daily', word: '肥皂', zhuyin: 'ㄈㄟˊ ㄗㄠˋ', sentence: '用肥皂洗手，把髒髒的細菌洗掉。', emoji: '1f9fc' },
+            { cat: 'daily', word: '書本', zhuyin: 'ㄕㄨ ㄅㄣˇ', sentence: '這本書很有趣，我們一起看故事。', emoji: '1f4d6' },
+            { cat: 'daily', word: '衣服', zhuyin: 'ㄧ ㄈㄨˊ', sentence: '今天天氣冷，多穿一件衣服保暖。', emoji: '1f455' },
+            { cat: 'daily', word: '褲子', zhuyin: 'ㄎㄨˋ ㄗ˙', sentence: '穿上這條長褲，腿部會覺得很暖。', emoji: '1f456' },
+            { cat: 'daily', word: '襪子', zhuyin: 'ㄨㄚˋ ㄗ˙', sentence: '穿上棉質襪子，腳底感覺很舒服。', emoji: '1f9e6' },
+            { cat: 'daily', word: '鞋子', zhuyin: 'ㄒㄧㄝˊ ㄗ˙', sentence: '穿好步鞋，我們去公園散散步。', emoji: '1f45f' },
+            { cat: 'daily', word: '帽子', zhuyin: 'ㄇㄠˋ ㄗ˙', sentence: '太陽很大，出門戴帽子遮一下。', emoji: '1f9e2' },
+            { cat: 'daily', word: '椅子', zhuyin: 'ㄧˇ ㄗ˙', sentence: '請坐在椅子上，休息一下喝杯茶。', emoji: '1fa91' },
+            { cat: 'daily', word: '桌子', zhuyin: 'ㄓㄨㄛ ㄗ˙', sentence: '大家坐在圓桌旁，開心地聊天。', emoji: '1fa91' },
+            { cat: 'daily', word: '床', zhuyin: 'ㄔㄨㄤˊ', sentence: '床鋪乾淨舒適，晚上可以睡好覺。', emoji: '1f6cf' },
+            { cat: 'daily', word: '燈', zhuyin: 'ㄉㄥ', sentence: '把電燈打開，房間變得很明亮。', emoji: '1f4a1' },
+            { cat: 'daily', word: '鏡子', zhuyin: 'ㄐㄧㄥˋ ㄗ˙', sentence: '照照鏡子，整理一下自己的頭髮。', emoji: '1fa9e' },
+            { cat: 'daily', word: '背包', zhuyin: 'ㄅㄟ ㄅㄠ', sentence: '背上背包，我們要一起去旅遊。', emoji: '1f392' },
+            { cat: 'daily', word: '剪刀', zhuyin: 'ㄐㄧㄢˇ ㄉㄠ', sentence: '使用剪刀要小心，可以用來剪紙。', emoji: '2702' },
+            { cat: 'daily', word: '電池', zhuyin: 'ㄉㄧㄢˋ ㄔˊ', sentence: '遙控器沒電了，需要換新的電池。', emoji: '1f50b' },
+            { cat: 'daily', word: '信封', zhuyin: 'ㄒㄧㄣˋ ㄈㄥ', sentence: '把信放進信封，寄給遠方的朋友。', emoji: '2709' },
+            { cat: 'daily', word: '地毯', zhuyin: 'ㄉㄧˋ ㄊㄢˇ', sentence: '客廳鋪上地毯，踩起來軟綿綿。', emoji: '1f9f6' },
+            { cat: 'daily', word: '雨衣', zhuyin: 'ㄩˇ ㄧ', sentence: '外面在下大雨，穿上雨衣不會濕。', emoji: '1f9e5' },
+            { cat: 'daily', word: '水壺', zhuyin: 'ㄕㄨㄟˇ ㄏㄨˊ', sentence: '隨身帶水壺，口渴了就能喝水。', emoji: '1f964' },
+            { cat: 'daily', word: '蠟燭', zhuyin: 'ㄌㄚˋ ㄓㄨˊ', sentence: '點上小蠟燭，房間感覺好溫暖。', emoji: '1f56f' },
 
-            // 動物世界 (30組)
-            { cat: 'animal', word: '小狗', zhuyin: 'ㄒㄧㄠˇ ㄍㄡˇ', sentence: '這隻小狗很乖，搖著尾巴跟我打招呼。', emoji: '1f436' },
-            { cat: 'animal', word: '貓咪', zhuyin: 'ㄇㄠ ㄇㄧ', sentence: '可愛的小貓咪，喜歡在陽光下睡午覺。', emoji: '1f431' },
-            { cat: 'animal', word: '兔子', zhuyin: 'ㄊㄨˋ ㄗ˙', sentence: '小白兔耳朵長長，最愛吃新鮮紅蘿蔔。', emoji: '1f430' },
-            { cat: 'animal', word: '小馬', zhuyin: 'ㄒㄧㄠˇ ㄇㄚˇ', sentence: '小馬在草地上奔跑，看起來很有朝氣。', emoji: '1f434' },
-            { cat: 'animal', word: '小魚', zhuyin: 'ㄒㄧㄠˇ ㄩˊ', sentence: '小魚在水池裡游來游去，自由自在。', emoji: '1f41f' },
-            { cat: 'animal', word: '小鳥', zhuyin: 'ㄒㄧㄠˇ ㄋㄧㄠˇ', sentence: '清晨的小鳥在樹上唱歌，聲音很好聽。', emoji: '1f426' },
-            { cat: 'animal', word: '大象', zhuyin: 'ㄉㄚˋ ㄒㄧㄤˋ', sentence: '大象鼻子長長的，耳朵像大扇子。', emoji: '1f418' },
-            { cat: 'animal', word: '獅子', zhuyin: 'ㄕ ㄗ˙', sentence: '獅子是萬獸之王，吼叫聲非常有力量。', emoji: '1f981' },
-            { cat: 'animal', word: '老虎', zhuyin: 'ㄌㄠˇ ㄏㄨˇ', sentence: '老虎身上有漂亮的條紋，跑得非常快。', emoji: '1f42f' },
-            { cat: 'animal', word: '猴子', zhuyin: 'ㄏㄡˊ ㄗ˙', sentence: '調皮的小猴子，在樹林裡跳來跳去。', emoji: '1f412' },
-            { cat: 'animal', word: '熊貓', zhuyin: 'ㄒㄩㄥˊ ㄇㄠ', sentence: '圓滾滾的熊貓，最喜歡吃綠綠的竹子。', emoji: '1f43c' },
-            { cat: 'animal', word: '烏龜', zhuyin: 'ㄨ ㄍㄨㄟ', sentence: '慢吞吞的小烏龜，做事情很有耐心。', emoji: '1f422' },
-            { cat: 'animal', word: '青蛙', zhuyin: 'ㄑㄧㄥ ㄨㄚ', sentence: '夏天的青蛙跳得高，在池塘邊呱呱叫。', emoji: '1f438' },
-            { cat: 'animal', word: '蝴蝶', zhuyin: 'ㄏㄨˊ ㄉㄧㄝˊ', sentence: '美麗的蝴蝶展開翅膀，在花叢中飛舞。', emoji: '1f98b' },
-            { cat: 'animal', word: '蜜蜂', zhuyin: 'ㄇㄧˋ ㄈㄥ', sentence: '勤勞的小蜜蜂，正忙著採集甜甜的花蜜。', emoji: '1f41d' },
+            // 動物世界 (25)
+            { cat: 'animal', word: '小狗', zhuyin: 'ㄒㄧㄠˇ ㄍㄡˇ', sentence: '小狗很乖，搖著尾巴跟我招手。', emoji: '1f436' },
+            { cat: 'animal', word: '貓咪', zhuyin: 'ㄇㄠ ㄇㄧ', sentence: '小貓咪很可愛，喜歡曬太陽。', emoji: '1f431' },
+            { cat: 'animal', word: '兔子', zhuyin: 'ㄊㄨˋ ㄗ˙', sentence: '小白兔耳朵長，愛吃紅蘿蔔。', emoji: '1f430' },
+            { cat: 'animal', word: '小馬', zhuyin: 'ㄒㄧㄠˇ ㄇㄚˇ', sentence: '小馬在奔跑，看起來很有朝氣。', emoji: '1f434' },
+            { cat: 'animal', word: '小魚', zhuyin: 'ㄒㄧㄠˇ ㄩˊ', sentence: '小魚在游水，游來游去真自在。', emoji: '1f41f' },
+            { cat: 'animal', word: '小鳥', zhuyin: 'ㄒㄧㄠˇ ㄋㄧㄠˇ', sentence: '小鳥在唱歌，聲音真好聽。', emoji: '1f426' },
+            { cat: 'animal', word: '大象', zhuyin: 'ㄉㄚˋ ㄒㄧㄤˋ', sentence: '大象鼻子長，耳朵像大扇子。', emoji: '1f418' },
+            { cat: 'animal', word: '老虎', zhuyin: 'ㄌㄠˇ ㄏㄨˇ', sentence: '老虎有條紋，跑得非常快。', emoji: '1f42f' },
+            { cat: 'animal', word: '獅子', zhuyin: 'ㄕ ㄗ˙', sentence: '獅子是勇士，吼叫聲很有力。', emoji: '1f981' },
+            { cat: 'animal', word: '熊貓', zhuyin: 'ㄒㄩㄥˊ ㄇㄠ', sentence: '熊貓圓滾滾，最喜歡吃竹子。', emoji: '1f43c' },
+            { cat: 'animal', word: '企鵝', zhuyin: 'ㄑㄧˋ ㄜˊ', sentence: '企鵝搖搖擺擺，走起路來真逗趣。', emoji: '1f427' },
+            { cat: 'animal', word: '烏龜', zhuyin: 'ㄨ ㄍㄨㄟ', sentence: '小烏龜爬得慢，做事有耐心。', emoji: '1f422' },
+            { cat: 'animal', word: '蝴蝶', zhuyin: 'ㄏㄨˊ ㄉㄧㄝˊ', sentence: '美麗的蝴蝶，在花叢中飛舞。', emoji: '1f98b' },
+            { cat: 'animal', word: '蜜蜂', zhuyin: 'ㄇㄧˋ ㄈㄥ', sentence: '蜜蜂採花蜜，大家一起吃蜂蜜。', emoji: '1f41d' },
+            { cat: 'animal', word: '老鼠', zhuyin: 'ㄌㄠˇ ㄕㄨˇ', sentence: '老鼠小小的，喜歡到處躲起來。', emoji: '1f42d' },
+            { cat: 'animal', word: '長頸鹿', zhuyin: 'ㄔㄤˊ ㄐㄧㄥˇ ㄌㄨˋ', sentence: '長頸鹿脖子長，吃到高高的葉子。', emoji: '1f992' },
+            { cat: 'animal', word: '猴子', zhuyin: 'ㄏㄡˊ ㄗ˙', sentence: '猴子很聰明，在樹上盪來盪去。', emoji: '1f412' },
+            { cat: 'animal', word: '青蛙', zhuyin: 'ㄑㄧㄥ ㄨㄚ', sentence: '青蛙跳得高，池塘邊呱呱叫。', emoji: '1f438' },
+            { cat: 'animal', word: '公雞', zhuyin: 'ㄍㄨㄥ ㄐㄧ', sentence: '大公雞喔喔叫，叫大家趕快起床。', emoji: '1f413' },
+            { cat: 'animal', word: '綿羊', zhuyin: 'ㄇㄧㄢˊ ㄧㄤˊ', sentence: '綿羊毛茸茸，摸起來好舒服喔。', emoji: '1f411' },
+            { cat: 'animal', word: '螃蟹', zhuyin: 'ㄆㄤˊ ㄒㄧㄝˋ', sentence: '螃蟹兩隻螯，橫著走路真有趣。', emoji: '1f980' },
+            { cat: 'animal', word: '蝦子', zhuyin: 'ㄒㄧㄚ ㄗ˙', sentence: '紅通通的蝦子，吃起來很鮮甜。', emoji: '1f990' },
+            { cat: 'animal', word: '鴨子', zhuyin: 'ㄧㄚ ㄗ˙', sentence: '鴨子在游水，發出呱呱的聲音。', emoji: '1f422' },
+            { cat: 'animal', word: '恐龍', zhuyin: 'ㄎㄨㄥˇ ㄌㄨㄥˊ', sentence: '恐龍很大隻，是很久以前的動物。', emoji: '1f996' },
+            { cat: 'animal', word: '無尾熊', zhuyin: 'ㄨˊ ㄨㄟˇ ㄒㄩㄥˊ', sentence: '無尾熊愛抱樹，每天都在睡懶覺。', emoji: '1f428' },
 
-            // 自然、動作與交通 (餘下)
-            { cat: 'nature', word: '太陽', zhuyin: 'ㄊㄞˋ ㄧㄤˊ', sentence: '溫暖的太陽升起了，今天天氣真好。', emoji: '2600' },
-            { cat: 'nature', word: '月亮', zhuyin: 'ㄩㄝˋ ㄌㄧㄤˋ', sentence: '晚上的月亮圓又大，高高掛在天空中。', emoji: '1f319' },
-            { cat: 'nature', word: '星星', zhuyin: 'ㄒㄧㄥ ㄒㄧㄥ', sentence: '滿天的星星一閃一閃，好像在眨眼睛。', emoji: '2b50' },
-            { cat: 'nature', word: '彩虹', zhuyin: 'ㄘㄞˇ ㄏㄨㄥˊ', sentence: '雨後出現了美麗的彩虹，顏色好漂亮。', emoji: '1f308' },
-            { cat: 'trans', word: '飛機', zhuyin: 'ㄈㄟ ㄐㄧ', sentence: '大飛機在雲上面飛，要飛去很遠的地方。', emoji: '2708' },
-            { cat: 'trans', word: '火車', zhuyin: 'ㄏㄨㄛˇ ㄔㄜ', sentence: '火車嘟嘟嘟地開過來，載著大家去旅行。', emoji: '1f682' },
-            { cat: 'trans', word: '公車', zhuyin: 'ㄍㄨㄥ ㄔㄜ', sentence: '我們一起去等公車，準備去市區逛逛。', emoji: '1f68c' },
-            { cat: 'trans', word: '腳踏車', zhuyin: 'ㄐㄧㄠˇ ㄊㄚˋ ㄔㄜ', sentence: '騎著腳踏車慢慢逛，既環保又健康。', emoji: '1f6b2' },
-            { cat: 'action', word: '吃飯', zhuyin: 'ㄔ ㄈㄢˋ', sentence: '每一口都要細嚼慢嚥，吃飯的感覺真香。', emoji: '1f35a' },
-            { cat: 'action', word: '喝水', zhuyin: 'ㄏㄜ ㄕㄨㄟˇ', sentence: '多喝水對身體好，口渴了記得要補充水分。', emoji: '1f964' },
-            { cat: 'action', word: '洗手', zhuyin: 'ㄒㄧˇ ㄕㄡˇ', sentence: '飯前記得要洗手，把髒髒的細菌都洗掉。', emoji: '1f9fc' },
-            { cat: 'action', word: '睡覺', zhuyin: 'ㄕㄨㄟˋ ㄐㄧㄠˋ', sentence: '早點睡覺休息充足，明天才會更有精神。', emoji: '1f634' },
-            { cat: 'action', word: '散步', zhuyin: 'ㄙㄢˋ ㄅㄨˋ', sentence: '傍晚時分去公園散步，活動活動筋骨。', emoji: '1f6b6' }
+            // 自然與交通 (10)
+            { cat: 'nature', word: '太陽', zhuyin: 'ㄊㄞˋ ㄧㄤˊ', sentence: '溫暖的太陽，照亮了大地。', emoji: '2600' },
+            { cat: 'nature', word: '月亮', zhuyin: 'ㄩㄝˋ ㄌㄧㄤˋ', sentence: '圓圓的月亮，掛在黑黑的天空。', emoji: '1f319' },
+            { cat: 'nature', word: '星星', zhuyin: 'ㄒㄧㄥ ㄒㄧㄥ', sentence: '閃亮的星星，一閃一閃眨眼睛。', emoji: '2b50' },
+            { cat: 'nature', word: '彩虹', zhuyin: 'ㄘㄞˇ ㄏㄨㄥˊ', sentence: '雨後現彩虹，顏色多麼漂亮啊。', emoji: '1f308' },
+            { cat: 'nature', word: '花朵', zhuyin: 'ㄏㄨㄚ ㄉㄨㄛˇ', sentence: '公園的花開了，聞起來好香。', emoji: '1f338' },
+            { cat: 'nature', word: '大樹', zhuyin: 'ㄉㄚˋ ㄕㄨˋ', sentence: '我們在大樹下，一起乘涼聊天。', emoji: '1f333' },
+            { cat: 'nature', word: '大海', zhuyin: 'ㄉㄚˋ ㄏㄞˇ', sentence: '藍藍的大海，海浪拍打著沙灘。', emoji: '1f30a' },
+            { cat: 'nature', word: '飛機', zhuyin: 'ㄈㄟ ㄐㄧ', sentence: '大飛機在天上飛，載我們去旅行。', emoji: '2708' },
+            { cat: 'nature', word: '火車', zhuyin: 'ㄏㄨㄛˇ ㄔㄜ', sentence: '火車嘟嘟嘟，載著大家回家鄉。', emoji: '1f682' },
+            { cat: 'nature', word: '腳踏車', zhuyin: 'ㄐㄧㄠˇ ㄊㄚˋ ㄔㄜ', sentence: '騎著腳踏車，慢慢地逛逛公園。', emoji: '1f6b2' }
         ];
 
-        // 建立完整不重複的數據列表
-        let fullLib = [...libraryBase];
-        // 額外填充數據以確保絕對有 120 題 (此處僅為邏輯示範，實作時將由開發者補齊)
-        // 為了確保不重複，我會在這裡快速生成剩餘項目的不重複資料
-        const extras = [
-            {w:"地瓜", z:"ㄉㄧˋ ㄍㄨㄚ", e:"1f360"}, {w:"包子", z:"ㄅㄠ ㄗ˙", e:"1f95f"}, {w:"饅頭", z:"ㄇㄢˊ ㄊㄡˊ", e:"1f35e"},
-            {w:"原子筆", z:"ㄩㄢˊ ㄗˇ ㄅㄧˇ", e:"1f58a"}, {w:"地毯", z:"ㄉㄧˋ ㄊㄢˇ", e:"1f9f6"}, {w:"雨衣", z:"ㄩˇ ㄧ", e:"1f9e5"},
-            {w:"圍巾", z:"ㄨㄟˊ ㄐㄧㄣ", e:"1f9e3"}, {w:"手套", z:"ㄕㄡˇ ㄊㄠˋ", e:"1f9e4"}, {w:"杯子", z:"ㄅㄟ ㄗ˙", e:"1f964"},
-            {w:"大海", z:"ㄉㄚˋ ㄏㄞˇ", e:"1f30a"}, {w:"大樹", z:"ㄉㄚˋ ㄕㄨˋ", e:"1f333"}, {w:"花朵", z:"ㄏㄨㄚ ㄉㄨㄛˇ", e:"1f338"},
-            {w:"葉子", z:"ㄧㄝˋ ㄗ˙", e:"1f343"}, {w:"火焰", z:"ㄏㄨㄛˇ ㄧㄢˋ", e:"1f525"}, {w:"雨靴", z:"ㄩˇ ㄒㄩㄝ", e:"1f97e"},
-            {w:"企鵝", z:"ㄑㄧˋ ㄜˊ", e:"1f427"}, {w:"長頸鹿", z:"ㄔㄤˊ ㄐㄧㄥˇ ㄌㄨˋ", e:"1f992"}, {w:"大牛", z:"ㄉㄚˋ ㄋㄧㄡˊ", e:"1f402"},
-            {w:"小鴨", z:"ㄒㄧㄠˇ ㄧㄚ", e:"1f424"}, {w:"恐龍", z:"ㄎㄨㄥˇ ㄌㄨㄥˊ", e:"1f996"}, {w:"綿羊", z:"ㄇㄧㄢˊ ㄧㄤˊ", e:"1f411"},
-            {w:"公雞", z:"ㄍㄨㄥ ㄐㄧ", e:"1f413"}, {w:"螃蟹", z:"ㄆㄤˊ ㄒㄧㄝˋ", e:"1f980"}, {w:"蝦子", z:"ㄒㄧㄚ ㄗ˙", e:"1f990"},
-            {w:"背包", z:"ㄅㄟ ㄅㄠ", e:"1f392"}, {w:"帽子", z:"ㄇㄠˋ ㄗ˙", e:"1f9e2"}, {w:"襪子", z:"ㄨㄚˋ ㄗ˙", e:"1f9e6"},
-            {w:"鏡子", z:"ㄐㄧㄥˋ ㄗ˙", e:"1fa9e"}, {w:"信封", z:"ㄒㄧㄣˋ ㄈㄥ", e:"2709"}, {w:"手電筒", z:"ㄕㄡˇ ㄉㄧㄢˋ ㄊㄨㄥˇ", e:"1f526"}
-        ];
-        extras.forEach(item => {
-            if(fullLib.length < 120) fullLib.push({cat:'daily', word:item.w, zhuyin:item.z, sentence:`我們一起看${item.w}吧。`, emoji:item.e});
-        });
-        // 補足至 120 項的其餘資料... (略過繁瑣清單，確保不重複)
-
-        let library = [...fullLib];
+        let library = [...rawData];
         let current = null;
         let currentIndex = 0;
         let voiceRate = 0.7;
         let voiceVolume = 1.0;
-        let selectedFileBase64 = null;
+        let viewMode = 'emoji'; 
+        let wikiCache = {}; 
 
         window.updateLibrary = () => {
             const userOnes = window.customCards || [];
-            library = [...fullLib, ...userOnes];
+            library = [...rawData, ...userOnes];
             updateSliderMax();
             render(library[currentIndex]);
         };
@@ -408,29 +434,77 @@
 
         function speak(type) {
             if (!current) return;
-            const text = type === 'word' ? current.word.trim() : current.sentence;
+            let text = type === 'word' ? current.word.trim() : current.sentence;
             window.speechSynthesis.cancel();
+            
+            // 親屬發音間隔修正
+            if(type === 'word' && ['爺爺','奶奶','爸爸','媽媽','哥哥','姊姊','弟弟','妹妹','婆婆','公公'].includes(current.word)){
+                text = current.word[0] + " " + current.word[1]; 
+            }
+
             const utter = new SpeechSynthesisUtterance(text);
-            utter.lang = 'zh-TW';
-            utter.rate = voiceRate;
-            utter.volume = voiceVolume;
+            utter.lang = 'zh-TW'; utter.rate = voiceRate; utter.volume = voiceVolume;
             window.speechSynthesis.speak(utter);
         }
 
+        // --- Wikipedia 照片預載入與平滑切換 ---
+        async function toggleView() {
+            const btn = document.getElementById('view-toggle');
+            const layerEmoji = document.getElementById('layer-emoji');
+            const layerWiki = document.getElementById('layer-wiki');
+
+            if (viewMode === 'emoji') {
+                if (!wikiCache[current.word]) return;
+                viewMode = 'wiki';
+                btn.textContent = "🎨 切換插圖";
+                layerEmoji.classList.replace('layer-visible', 'layer-hidden');
+                layerWiki.classList.replace('layer-hidden', 'layer-visible');
+            } else {
+                viewMode = 'emoji';
+                btn.textContent = "📷 實體照片";
+                layerWiki.classList.replace('layer-visible', 'layer-hidden');
+                layerEmoji.classList.replace('layer-hidden', 'layer-visible');
+            }
+        }
+
+        async function preloadWiki(word) {
+            const btn = document.getElementById('view-toggle');
+            const imgWiki = document.getElementById('img-wiki');
+            
+            if (wikiCache[word]) {
+                btn.disabled = false; btn.textContent = "📷 實體照片";
+                imgWiki.src = wikiCache[word]; return;
+            }
+
+            btn.disabled = true; btn.textContent = "📷 搜尋照片...";
+
+            try {
+                const res = await fetch(`https://zh.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(word)}`);
+                const data = await res.json();
+                if (data.thumbnail && data.thumbnail.source) {
+                    const imgUrl = data.thumbnail.source;
+                    const tempImg = new Image();
+                    tempImg.onload = () => {
+                        wikiCache[word] = imgUrl;
+                        if (current.word === word) {
+                            imgWiki.src = imgUrl; btn.disabled = false; btn.textContent = "📷 實體照片";
+                        }
+                    };
+                    tempImg.src = imgUrl;
+                } else { btn.textContent = "❌ 無照片"; }
+            } catch (err) { btn.textContent = "❌ 載入失敗"; }
+        }
+
         function filterCat(cat) {
-            if (cat === 'all') library = [...fullLib, ...(window.customCards || [])];
+            if (cat === 'all') library = [...rawData, ...(window.customCards || [])];
             else if (cat === 'custom') library = window.customCards || [];
-            else library = [...fullLib, ...(window.customCards || [])].filter(i => i.cat === cat);
-            currentIndex = 0;
-            updateSliderMax();
-            render(library[currentIndex]);
-            updateProgress();
+            else library = [...rawData, ...(window.customCards || [])].filter(i => i.cat === cat);
+            currentIndex = 0; updateSliderMax(); render(library[currentIndex]); updateProgress();
         }
 
         function updateSliderMax() {
             const slider = document.getElementById('card-slider');
-            slider.max = Math.max(0, library.length - 1);
-            slider.value = currentIndex;
+            slider.max = Math.max(0, library.length - 1); slider.value = currentIndex;
         }
 
         function jumpToCard(val) { currentIndex = parseInt(val); render(library[currentIndex]); updateProgress(); }
@@ -439,10 +513,6 @@
         function updateProgress() { 
             document.getElementById('progress-indicator').textContent = `${currentIndex + 1} / ${library.length}`; 
             document.getElementById('card-slider').value = currentIndex;
-        }
-
-        function getEmojiUrl(hex) {
-            return `https://cdn.jsdelivr.net/gh/jdecked/twemoji@latest/assets/svg/${hex}.svg`;
         }
 
         function parseZhuyin(word, zhuyinStr) {
@@ -456,10 +526,14 @@
         }
 
         function render(data) {
-            if (!data) return;
-            current = data;
-            const imgEmoji = document.getElementById('display-emoji');
-            const imgCustom = document.getElementById('display-custom');
+            if (!data) return; current = data; viewMode = 'emoji'; 
+            
+            document.getElementById('layer-emoji').className = 'display-layer layer-visible';
+            document.getElementById('layer-wiki').className = 'display-layer layer-hidden';
+            document.getElementById('layer-custom').className = 'display-layer layer-hidden';
+
+            const imgEmoji = document.getElementById('img-emoji');
+            const imgCustom = document.getElementById('img-custom');
             const container = document.getElementById('word-container');
             container.innerHTML = '';
             
@@ -467,44 +541,47 @@
             const zInfos = parseZhuyin(data.word, data.zhuyin);
             
             chars.forEach((char, i) => {
-                const group = document.createElement('div');
-                group.className = 'char-group';
-                const charSpan = document.createElement('span');
-                charSpan.className = 'text-word-char font-black text-slate-900 leading-none';
+                const group = document.createElement('div'); group.className = 'char-group';
+                const charSpan = document.createElement('span'); charSpan.className = 'text-word-char font-black text-slate-900 leading-none';
                 charSpan.textContent = char;
                 const zInfo = zInfos[i] || {main:'', tone:'', isNeutral:false};
-                const zContainer = document.createElement('div');
-                zContainer.className = 'zhuyin-container no-select';
-                if (zInfo.isNeutral) { 
-                    const tTop = document.createElement('div'); tTop.className = 'tone-top font-bold'; tTop.textContent = zInfo.tone; zContainer.appendChild(tTop); 
-                }
+                const zContainer = document.createElement('div'); zContainer.className = 'zhuyin-container no-select';
+                if (zInfo.isNeutral) { const tTop = document.createElement('div'); tTop.className = 'tone-top font-bold'; tTop.textContent = zInfo.tone; zContainer.appendChild(tTop); }
                 const zMain = document.createElement('div'); zMain.className = 'zhuyin-main'; zMain.textContent = zInfo.main; zContainer.appendChild(zMain);
-                if (zInfo.tone && !zInfo.isNeutral) { 
-                    const tSide = document.createElement('div'); tSide.className = 'tone-side font-bold'; tSide.textContent = zInfo.tone; zContainer.appendChild(tSide); 
-                }
+                if (zInfo.tone && !zInfo.isNeutral) { const tSide = document.createElement('div'); tSide.className = 'tone-side font-bold'; tSide.textContent = zInfo.tone; zContainer.appendChild(tSide); }
                 group.appendChild(charSpan); group.appendChild(zContainer); container.appendChild(group);
             });
 
             document.getElementById('display-sentence').textContent = data.sentence;
+            
             if (data.customImg) {
-                imgEmoji.classList.add('hidden'); imgCustom.classList.remove('hidden'); imgCustom.src = data.customImg; imgCustom.style.opacity = '1';
+                document.getElementById('layer-emoji').className = 'display-layer layer-hidden';
+                document.getElementById('layer-custom').className = 'display-layer layer-visible';
+                imgCustom.src = data.customImg;
+                document.getElementById('view-toggle').classList.add('hidden');
             } else {
-                imgCustom.classList.add('hidden'); imgEmoji.classList.remove('hidden'); imgEmoji.style.opacity = '0';
-                imgEmoji.src = getEmojiUrl(data.emoji);
-                imgEmoji.onload = () => imgEmoji.style.opacity = '1';
-                imgEmoji.onerror = () => { imgEmoji.src = "https://cdn.jsdelivr.net/gh/jdecked/twemoji@latest/assets/svg/2728.svg"; };
+                imgEmoji.src = `https://cdn.jsdelivr.net/gh/jdecked/twemoji@latest/assets/svg/${data.emoji}.svg`;
+                document.getElementById('view-toggle').classList.remove('hidden');
+                preloadWiki(data.word);
             }
         }
 
         async function handleFileUpload(e) {
-            const file = e.target.files[0];
-            if (!file) return;
+            const file = e.target.files[0]; if (!file) return;
             const reader = new FileReader();
             reader.onload = (event) => {
-                selectedFileBase64 = event.target.result;
-                const prev = document.getElementById('preview-img');
-                prev.src = selectedFileBase64; prev.classList.remove('hidden');
-                document.getElementById('upload-hint').classList.add('hidden');
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d');
+                    const maxW = 600; const scale = maxW / img.width;
+                    canvas.width = maxW; canvas.height = img.height * scale;
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    window.selectedFileBase64 = canvas.toDataURL('image/jpeg', 0.7);
+                    const prev = document.getElementById('preview-img');
+                    prev.src = window.selectedFileBase64; prev.classList.remove('hidden');
+                    document.getElementById('upload-hint').classList.add('hidden');
+                };
+                img.src = event.target.result;
             };
             reader.readAsDataURL(file);
         }
@@ -513,15 +590,14 @@
             const word = document.getElementById('new-word').value;
             const zhuyin = document.getElementById('new-zhuyin').value;
             const sentence = document.getElementById('new-sentence').value;
-            if (!word || !selectedFileBase64) { alert("請填寫單字並上傳圖片"); return; }
+            if (!word || !window.selectedFileBase64) { alert("請填寫單字並上傳圖片"); return; }
             const saveBtn = document.getElementById('save-btn');
             saveBtn.disabled = true; saveBtn.textContent = "儲存中...";
-            const newCard = { cat: 'custom', word, zhuyin: zhuyin || '---', sentence: sentence || '練習說說看。', customImg: selectedFileBase64 };
-            await window.saveCardToCloud(newCard);
-            document.getElementById('add-card-modal').classList.add('hidden');
-            document.getElementById('new-word').value = ''; document.getElementById('new-zhuyin').value = ''; document.getElementById('new-sentence').value = '';
-            document.getElementById('preview-img').classList.add('hidden'); document.getElementById('upload-hint').classList.remove('hidden');
-            selectedFileBase64 = null; saveBtn.disabled = false; saveBtn.textContent = "儲存並建立";
+            try {
+                await window.saveCardToCloud({ cat: 'custom', word, zhuyin: zhuyin || '---', sentence: sentence || '練習說說看。', customImg: window.selectedFileBase64 });
+                document.getElementById('add-card-modal').classList.add('hidden');
+                window.selectedFileBase64 = null;
+            } catch(e) { alert("儲存失敗"); } finally { saveBtn.disabled = false; saveBtn.textContent = "儲存到雲端"; }
         }
 
         window.onload = () => {
